@@ -175,7 +175,7 @@ st.markdown(f"Modelo múltiple ajustado (datos filtrados): Rendimiento = {beta[0
 
 st.header("3. Boxplot del rendimiento por tratamiento")
 fig, ax = plt.subplots(figsize=(7, 5))
-ax.boxplot([a.to_numpy(float), b.to_numpy(float)], labels=["Tratamiento_A", "Tratamiento_B"])
+ax.boxplot([a.to_numpy(float), b.to_numpy(float)], tick_labels=["Tratamiento_A", "Tratamiento_B"])
 ax.set_ylabel("Rendimiento (ton/ha)"); ax.set_title("Rendimiento por tratamiento")
 st.pyplot(fig); plt.close(fig)
 st.markdown(f"Prueba t de Welch (datos filtrados): t = {t_stat:.3f}. Valor de referencia: t = 3.741, p (una cola) = 0.00016. Se rechaza H0: el bio-estimulante (Tratamiento B) sí incrementa el rendimiento.")
