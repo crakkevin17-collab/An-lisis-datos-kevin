@@ -1,0 +1,53 @@
+=== 4.3 TECNICAS INFERENCIALES: DATOS (DuckDB, semilla 0.42, N=100) ===
+ parcela_id  volumen_riego  fertilizante_kg  temperatura_c tipo_tratamiento  rendimiento_ton
+          1         249.44            94.18          20.56    Tratamiento_B            15.22
+          2         234.72            82.97          22.48    Tratamiento_A            13.26
+          3         220.78            98.71          24.84    Tratamiento_A            12.86
+          4         277.93           144.14          25.45    Tratamiento_A            15.08
+          5         219.30            70.25          19.48    Tratamiento_B            12.91
+Filas: 100
+=== U3 LIMPIEZA: imputacion por mediana + capping de Tukey ===
+Imputacion por mediana de fertilizante = 86.24 kg/ha (5 valores)
+Limite superior Tukey para riego = 410.82 m3/ha (capping)
+=== PRUEBA t DE STUDENT (H0: mu_A = mu_B ; H1: mu_A < mu_B) ===
+Tratamiento A (tradicional): n=49, media=11.97 ton/ha, desv=2.42
+Tratamiento B (bio-estimulante): n=51, media=13.65 ton/ha, desv=2.02
+Diferencia de medias (B - A) = 1.67 ton/ha
+Prueba t de Welch: t = 3.741, p (dos colas) = 0.00032, p (una cola) = 0.00016
+IC 95% para (mu_B - mu_A): [0.79, 2.56] ton/ha
+d de Cohen = 0.751
+DECISION: se rechaza H0 (p < 0.05). El bio-estimulante SI incrementa el rendimiento.
+=== REGRESION LINEAL MULTIPLE OLS (datos limpios) ===
+                            OLS Regression Results                            
+==============================================================================
+Dep. Variable:        rendimiento_ton   R-squared:                       0.716
+Model:                            OLS   Adj. R-squared:                  0.710
+Method:                 Least Squares   F-statistic:                     122.2
+Date:                Fri, 04 Dec 2026   Prob (F-statistic):           3.13e-27
+Time:                        03:54:19   Log-Likelihood:                -164.78
+No. Observations:                 100   AIC:                             335.6
+Df Residuals:                      97   BIC:                             343.4
+Df Model:                           2                                         
+Covariance Type:            nonrobust                                         
+===================================================================================
+                      coef    std err          t      P>|t|      [0.025      0.975]
+-----------------------------------------------------------------------------------
+const               5.5616      0.559      9.944      0.000       4.452       6.672
+volumen_riego       0.0281      0.002     14.570      0.000       0.024       0.032
+fertilizante_kg     0.0144      0.005      3.047      0.003       0.005       0.024
+==============================================================================
+Omnibus:                       30.208   Durbin-Watson:                   2.127
+Prob(Omnibus):                  0.000   Jarque-Bera (JB):               55.673
+Skew:                          -1.232   Prob(JB):                     8.14e-13
+Kurtosis:                       5.700   Cond. No.                     1.05e+03
+==============================================================================
+
+Notes:
+[1] Standard Errors assume that the covariance matrix of the errors is correctly specified.
+[2] The condition number is large, 1.05e+03. This might indicate that there are
+strong multicollinearity or other numerical problems.
+R2 = 0.7159 | R2 ajustado = 0.7100 | RMSE = 1.2571 ton/ha
+INTERPRETACION: el riego es el predictor dominante (r=0.830 con el rendimiento);
+el modelo explica el 71.6% de la variabilidad del rendimiento (R2=0.7159) y
+ambos coeficientes son significativos (p<0.05). Se recomienda adoptar el
+Tratamiento B y priorizar el riego en la programacion del invernadero.

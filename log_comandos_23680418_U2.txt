@@ -1,0 +1,95 @@
+LOG DE COMANDOS SQL - PROYECTO INTEGRADOR UNIDAD 2
+Alumno: Kevin Esau Martinez Rayo (23680418@cuautla.tecnm.mx)
+Asignatura: Analisis y exploracion de datos (INC-2505)
+Proyecto: Simulacion y Diagnostico de Trafico de Red y Latencia en Servidores mediante DuckDB y Excel
+Fecha de elaboracion: 3 de diciembre de 2026
+Motor: DuckDB (semilla 0.42, N=100 peticiones)
+
+FASE 1: Generacion del dataset sintetico en DuckDB
+--------------------------------------------------
+SQL ejecutado:
+SELECT setseed(0.42);
+CREATE OR REPLACE TABLE telemetria_servidor AS
+SELECT i AS peticion_id,
+  ROUND(CASE WHEN random() < 0.95 THEN 35 + random()*30
+             ELSE 120 + random()*130 END, 2) AS latencia_ms
+FROM range(1, 101) t(i);
+
+Resultado: tabla telemetria_servidor con 100 peticiones (95% patron normal 35-65 ms, 5% anomalias 120-250 ms).
+Primeros 10 registros:
+ peticion_id  latencia_ms
+           1        48.25
+           2        44.89
+           3        49.61
+           4        63.24
+           5        41.07
+           6        40.78
+           7        57.62
+           8        59.78
+           9        56.50
+          10        40.30
+
+FASE 2: Caracterizacion del patron base (medidas descriptivas)
+-------------------------------------------------------------
+SQL ejecutado:
+SELECT ROUND(AVG(latencia_ms),2) AS Media,
+       ROUND(MEDIAN(latencia_ms),2) AS Mediana,
+       ROUND(STDDEV(latencia_ms),2) AS Desviacion_Estandar,
+       ROUND(MIN(latencia_ms),2) AS Minimo,
+       ROUND(MAX(latencia_ms),2) AS Maximo,
+       ROUND(quantile_cont(latencia_ms, 0.25),2) AS Q1_Cuartil,
+       ROUND(quantile_cont(latencia_ms, 0.75),2) AS Q3_Cuartil,
+       ROUND(quantile_cont(latencia_ms, 0.75) - quantile_cont(latencia_ms, 0.25),2) AS IQR
+FROM telemetria_servidor;
+
+Resultado:
+ Media  Mediana  Desviacion_Estandar  Minimo  Maximo  Q1_Cuartil  Q3_Cuartil   IQR
+ 53.15    47.69                25.55   35.08  189.14        41.0       56.95 15.96
+
+CUESTIONARIO REFLEXIVO 1: La Media (53.15 ms) es mayor que la Mediana (47.69 ms) porque los
+picos de latencia (anomalias de 120-250 ms) jalan la Media hacia arriba, mientras la Mediana
+se mantiene estable y refleja el verdadero patron central del servidor (35-65 ms).
+
+FASE 3: Deteccion automatizada de anomalias con la Regla de Tukey (CTE en SQL)
+-------------------------------------------------------------------------------
+SQL ejecutado:
+WITH cuartiles AS (
+  SELECT quantile_cont(latencia_ms, 0.25) AS Q1,
+         quantile_cont(latencia_ms, 0.75) AS Q3,
+         (quantile_cont(latencia_ms, 0.75) - quantile_cont(latencia_ms, 0.25)) AS IQR
+  FROM telemetria_servidor),
+limites AS (
+  SELECT Q1, Q3, IQR, Q1 - 1.5*IQR AS limite_inferior, Q3 + 1.5*IQR AS limite_superior
+  FROM cuartiles)
+SELECT t.peticion_id, t.latencia_ms,
+  CASE WHEN t.latencia_ms > l.limite_superior THEN 'ANOMALIA (Spike Alto)'
+       WHEN t.latencia_ms < l.limite_inferior THEN 'ANOMALIA (Bajo)'
+       ELSE 'Patron Normal' END AS diagnostico
+FROM telemetria_servidor t, limites l
+ORDER BY t.peticion_id;
+
+Resultado:
+- Q1 = 41.00 ms, Q3 = 56.95 ms, IQR = 15.96 ms
+- Limite inferior de Tukey = 17.06 ms ; Limite superior de Tukey = 80.89 ms
+- Patron Normal: 96 peticiones
+- ANOMALIA (Spike Alto): 4 peticiones -> IDs [42, 46, 71, 89] con latencias [143.73, 161.61, 183.51, 189.14] ms
+
+FASE 4: Exportacion y validacion graficada
+------------------------------------------
+SQL ejecutado:
+COPY telemetria_servidor TO 'telemetria_servidor.csv' (HEADER, DELIMITER ',');
+Resultado: archivo telemetria_servidor.csv con 100 registros.
+Grafico: Diagrama de Caja y Bigotes (boxplot_latencia_PI-U2.pdf). Las 4 peticiones
+clasificadas como 'ANOMALIA (Spike Alto)' aparecen como puntos flotantes aislados
+por encima del bigote superior de la caja.
+
+CONCLUSION DE INGENIERIA
+------------------------
+1. Peticiones clasificadas como anomalias en total: 4 de 100 (4%).
+2. El Rango Intercuartilico (IQR = 15.96 ms) mide la dispersion del 50% central de
+   las peticiones (entre Q1 y Q3); es robusto frente a los picos y define el patron
+   base estable del servidor (41.00 a 56.95 ms).
+3. Acciones recomendadas en produccion: alertas automaticas cuando la latencia supere
+   los 80.89 ms; revisar memoria y picos de trafico en las peticiones anomalas;
+   escalar horizontalmente o balancear carga; y monitorear la mediana (no solo la media)
+   como indicador del patron central.
